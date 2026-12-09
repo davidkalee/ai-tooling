@@ -1,1 +1,68 @@
 # ai-tooling
+
+One shared repo for all our Claude ops agents:
+
+- `CLAUDE.md` holds the facts and rules **every** agent needs.
+- Each agent is a **skill**, which holds only what that agent does.
+- Each scheduled task clones this repo, and its prompt names its skill.
+
+```
+ai-tooling/
+├── CLAUDE.md                     # Shared facts + rules: environments, tools, read-only policy
+├── .claude/
+│   ├── settings.json             # Shared deny rules (mutating kubectl/helm/terraform, secret files)
+│   └── skills/
+│       ├── sre-triage/SKILL.md          # Alert / incident triage playbook
+│       ├── deploy-verify/SKILL.md       # Post-deploy health check playbook
+│       └── weekly-slo-report/SKILL.md   # Weekly SLO / error-budget report playbook
+├── context/                      # Facts only some agents need (read on demand)
+│   ├── services.md               # Owners, dependencies, SLOs, dashboards
+│   └── database.md               # Data stores, replicas, backups
+├── runbooks/                     # One file per alert; agents cite them, humans run them
+│   └── _template.md
+└── templates/
+    └── SKILL.template.md         # Starting point for a new agent
+```
+
+## Set up
+
+Fill in every `{{placeholder}}` in `CLAUDE.md`, `context/`, and the skills
+you use. Agents treat an unfilled placeholder as "unknown" and say so,
+rather than guessing.
+
+## Run an agent
+
+Interactively, from this folder:
+
+```
+claude "Use the sre-triage skill. Alert: HighErrorRate on api in prod-us-east-1, fired 14:02 UTC."
+```
+
+As a scheduled task, point it at this repo and name the skill in the
+prompt:
+
+| Task | Schedule | Prompt |
+|------|----------|--------|
+| Weekly SLO report | Mon 09:00 UTC | `Use the weekly-slo-report skill for all services.` |
+| Deploy verification | After each deploy (CD hook) | `Use the deploy-verify skill. Service: <svc>, env: <env>, version: <ver>, finished: <UTC>.` |
+| Alert triage | On alert (webhook) | `Use the sre-triage skill. Alert payload: <payload>` |
+
+## Add an agent
+
+1. Copy `templates/SKILL.template.md` to `.claude/skills/<name>/SKILL.md`.
+2. Fill it in. Put shared facts in `CLAUDE.md` or `context/`, not in the
+   skill.
+3. If the agent needs a fact no other agent needs, add a file to `context/`
+   and point to it from the skill's "Read first" line.
+
+## Safety model
+
+- **Instructions:** `CLAUDE.md` makes every agent read-only by default.
+  State-changing actions are written up as recommendations for a human.
+- **Enforcement:** `.claude/settings.json` blocks the most dangerous commands
+  and secret-file reads, whatever an agent decides. This is a backstop, not a
+  complete list. Pattern matching can be sidestepped by unusual command
+  forms, so the credentials you give agents should be read-only too (for
+  example a Kubernetes `view` role and a read-only cloud IAM role).
+- **Personal overrides:** put them in `.claude/settings.local.json`, which is
+  gitignored.
