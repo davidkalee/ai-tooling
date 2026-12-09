@@ -81,6 +81,7 @@ prompt:
 
 ## TODO
 
+- [ ] Implement Datadog log scanning in `sre-triage` skill.
 - [ ] Add a `cve-triage` skill.
 - [ ] Add evals.
 - [ ] Add a runner example in `runner/`: a webhook receiver that maps events
