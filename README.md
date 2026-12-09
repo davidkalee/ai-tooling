@@ -83,3 +83,8 @@ prompt:
 
 - [ ] Add a `cve-triage` skill.
 - [ ] Add evals.
+- [ ] Add a runner example in `runner/`: a webhook receiver that maps events
+      to skills, and a worker that runs the skill headless and posts the
+      result. Decide first: hosting (Lambda receiver + Fargate worker, or
+      EC2) and `claude -p` vs the Agent SDK. Needs a read-only allow list in
+      `.claude/settings.json` so unattended runs aren't blocked.
