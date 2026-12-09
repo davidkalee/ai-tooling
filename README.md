@@ -78,3 +78,8 @@ prompt:
   example a Kubernetes `view` role and a read-only cloud IAM role).
 - **Personal overrides:** put them in `.claude/settings.local.json`, which is
   gitignored.
+
+## TODO
+
+- [ ] Add a `cve-triage` skill.
+- [ ] Add evals.
