@@ -51,3 +51,6 @@ go in the agent's skill. Facts only some agents need go in `context/`.
 5. **Say what you didn't check.** Every report ends with what was unavailable
    or skipped.
 6. **Timestamps in UTC**, ISO 8601 (`2026-01-31T14:05Z`).
+7. **Never `git push` or open a pull request.** A human does that.
+   `.claude/settings.json` blocks both. Leave changes committed or
+   uncommitted locally, and say so.

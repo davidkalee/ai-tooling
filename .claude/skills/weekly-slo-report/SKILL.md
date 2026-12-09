@@ -74,6 +74,6 @@ reproduced.
 ## Delivery
 
 {{Where the report goes. Examples: write to `reports/slo/<YYYY-MM-DD>.md`
-and open a PR; post to #reliability; or return it as the final message for
-the scheduler to deliver. Until this is filled in, return it as the final
-message only.}}
+(agents can't push or open PRs in this repo, so a human publishes it); post
+to #reliability; or return it as the final message for the scheduler to
+deliver. Until this is filled in, return it as the final message only.}}

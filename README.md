@@ -10,7 +10,7 @@ One shared repo for all our Claude ops agents:
 ai-tooling/
 ├── CLAUDE.md                     # Shared facts + rules: environments, tools, read-only policy
 ├── .claude/
-│   ├── settings.json             # Shared deny rules (mutating kubectl/helm/terraform, secret files)
+│   ├── settings.json             # Shared deny rules (mutating kubectl/helm/terraform, push/PR, secret files)
 │   └── skills/
 │       ├── sre-triage/SKILL.md          # Alert / incident triage playbook
 │       ├── deploy-verify/SKILL.md       # Post-deploy health check playbook
@@ -59,8 +59,10 @@ prompt:
 
 - **Instructions:** `CLAUDE.md` makes every agent read-only by default.
   State-changing actions are written up as recommendations for a human.
-- **Enforcement:** `.claude/settings.json` blocks the most dangerous commands
-  and secret-file reads, whatever an agent decides. This is a backstop, not a
+- **No pushes or PRs:** agents never run `git push` or create pull requests.
+  A human does both.
+- **Enforcement:** `.claude/settings.json` blocks the most dangerous commands,
+  `git push`, PR creation, and secret-file reads, whatever an agent decides. This is a backstop, not a
   complete list. Pattern matching can be sidestepped by unusual command
   forms, so the credentials you give agents should be read-only too (for
   example a Kubernetes `view` role and a read-only cloud IAM role).
