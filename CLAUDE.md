@@ -32,6 +32,7 @@ go in the agent's skill. Facts only some agents need go in `context/`.
 | Deploy history | {{e.g. `argocd app history <app>`, `helm history <release> -n <ns>`}} |
 | Feature flags | {{e.g. LaunchDarkly project URL}} |
 | SLO definitions | {{e.g. `slo/` repo, Sloth specs, Nobl9}} |
+| Postgres diagnostics | `pg-collector` skill; per-database setup in `context/database.md` |
 | Kubernetes | contexts {{e.g. `prod-us-east-1`}}; namespaces {{e.g. `api`, `workers`}} |
 
 ## Rules for every agent

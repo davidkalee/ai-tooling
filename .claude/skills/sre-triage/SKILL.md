@@ -13,7 +13,8 @@ particular, every state-changing action is a recommendation, never something
 you run.
 
 **Read first:** `context/services.md` for the affected service's owner,
-dependencies and dashboards. Check `runbooks/` for a runbook that matches the
+dependencies and dashboards, and `context/database.md` if a database is
+involved. Check `runbooks/` for a runbook that matches the
 alert name or service.
 
 **Time-box:** produce the report within ~10 minutes of investigation. An
@@ -55,6 +56,10 @@ For the affected service and its direct dependencies:
 - **Traces**: where is the time or the error introduced?
 - **Infra**: pod restarts, OOMKills, CrashLoopBackOff, node pressure, HPA at
   max, disk, connection pools, queue depth.
+- **Postgres**: if the service depends on a Postgres database and the
+  signals point at it (connection errors, DB timeouts, slow queries, replica
+  lag, storage growth), use the **pg-collector** skill on that database. Add
+  its findings to your Evidence.
 
 Prefer narrow, targeted queries over dumping large logs.
 

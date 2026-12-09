@@ -14,7 +14,10 @@ ai-tooling/
 │   └── skills/
 │       ├── sre-triage/SKILL.md          # Alert / incident triage playbook
 │       ├── deploy-verify/SKILL.md       # Post-deploy health check playbook
-│       └── weekly-slo-report/SKILL.md   # Weekly SLO / error-budget report playbook
+│       ├── weekly-slo-report/SKILL.md   # Weekly SLO / error-budget report playbook
+│       └── pg-collector/
+│           ├── SKILL.md                 # Helper: Postgres diagnostics, used by sre-triage
+│           └── README.md                # Human setup: psql, script, read-only role, pgpass paths
 ├── context/                      # Facts only some agents need (read on demand)
 │   ├── services.md               # Owners, dependencies, SLOs, dashboards
 │   └── database.md               # Data stores, replicas, backups
@@ -29,6 +32,13 @@ ai-tooling/
 Fill in every `{{placeholder}}` in `CLAUDE.md`, `context/`, and the skills
 you use. Agents treat an unfilled placeholder as "unknown" and say so,
 rather than guessing.
+
+Some skills need extra setup on the machine that runs the agents. That
+setup is described in a `README.md` next to the skill:
+
+- **pg-collector:** psql, the script, a read-only database login, and
+  connection files. See
+  [.claude/skills/pg-collector/README.md](.claude/skills/pg-collector/README.md).
 
 ## Run an agent
 
