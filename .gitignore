@@ -3,4 +3,3 @@
 .env.*
 reports/pg-collector/
 pg_collector_*.html
-runner/rust/target/

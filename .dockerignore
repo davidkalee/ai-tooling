@@ -6,9 +6,6 @@
 !runner/go/go.mod
 !runner/go/go.sum
 !runner/go/*.go
-!runner/rust/Cargo.toml
-!runner/rust/Cargo.lock
-!runner/rust/src/
 
 # Go tests sit next to the code
 runner/go/*_test.go
