@@ -15,6 +15,7 @@ ai-tooling/
 │       ├── sre-triage/SKILL.md          # Alert / incident triage playbook
 │       ├── deploy-verify/SKILL.md       # Post-deploy health check playbook
 │       ├── weekly-slo-report/SKILL.md   # Weekly SLO / error-budget report playbook
+│       ├── weekly-code-digest/SKILL.md  # Weekly "what changed in this repo" digest
 │       └── pg-collector/
 │           ├── SKILL.md                 # Helper: Postgres diagnostics, used by sre-triage
 │           └── README.md                # Human setup: psql, script, read-only role, pgpass paths
@@ -54,6 +55,7 @@ prompt:
 | Task | Schedule | Prompt |
 |------|----------|--------|
 | Weekly SLO report | Mon 09:00 UTC | `Use the weekly-slo-report skill for all services.` |
+| Weekly code digest | Mon 09:00 UTC | `Use the weekly-code-digest skill. Repo: <path>.` |
 | Deploy verification | After each deploy (CD hook) | `Use the deploy-verify skill. Service: <svc>, env: <env>, version: <ver>, finished: <UTC>.` |
 | Alert triage | On alert (webhook) | `Use the sre-triage skill. Alert payload: <payload>` |
 
