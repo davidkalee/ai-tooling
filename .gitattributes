@@ -1,0 +1,2 @@
+# This code is built and run on Linux, and gofmt rejects Windows line endings.
+/runner/** text eol=lf

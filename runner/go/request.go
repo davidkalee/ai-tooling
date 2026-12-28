@@ -44,17 +44,26 @@ func (r *Repo) UnmarshalText(text []byte) (err error) {
 
 func decodeInvocation(body io.Reader) (Invocation, error) {
 	var invocation Invocation
-	decoder := json.NewDecoder(body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&invocation); err != nil {
+	if err := decodeStrict(body, &invocation); err != nil {
 		return Invocation{}, err
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return Invocation{}, errors.New("body must hold a single JSON object")
 	}
 	// A missing or null repo decodes without an error.
 	if invocation.Repo == (Repo{}) {
 		return Invocation{}, errRepo
 	}
 	return invocation, nil
+}
+
+// decodeStrict reads one JSON value and rejects unknown fields and anything
+// after it.
+func decodeStrict(from io.Reader, into any) error {
+	decoder := json.NewDecoder(from)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(into); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("expected a single JSON object")
+	}
+	return nil
 }

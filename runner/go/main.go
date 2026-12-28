@@ -27,9 +27,13 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	agent := agent{cloner: cloner{
+		baseURL: "https://github.com",
+		token:   os.Getenv("GITHUB_TOKEN"),
+	}}
 	server := &http.Server{
 		Addr:              address,
-		Handler:           newHandler(ctx, runAgent),
+		Handler:           newHandler(ctx, agent.run),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

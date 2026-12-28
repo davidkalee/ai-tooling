@@ -26,7 +26,7 @@ ai-tooling/
 ├── runbooks/                     # One file per alert; agents cite them, humans run them
 │   └── _template.md
 ├── runner/                       # Service that will run skills on AgentCore Runtime
-│   └── go/                       # HTTP server: /ping and /invocations
+│   └── go/                       # HTTP server, repo cloning, and read-only git tools
 └── templates/
     └── SKILL.template.md         # Starting point for a new agent
 ```
@@ -98,8 +98,9 @@ prompt:
 ## Runner
 
 `runner/` is the start of a hosted version: a container for Amazon Bedrock
-AgentCore Runtime. It's written in Go, in `runner/go/`. It's only an HTTP
-server so far: `POST /invocations` doesn't run a skill yet.
+AgentCore Runtime. It's written in Go, in `runner/go/`. So far,
+`POST /invocations` clones the repo into temporary storage and sets up the
+agent's read-only git tools, but it doesn't run a skill yet.
 
 In a WSL terminal, from the repo root:
 
@@ -114,6 +115,9 @@ In another terminal:
 curl localhost:8080/ping
 curl -H 'content-type: application/json' -d '{"repo":"owner/name"}' localhost:8080/invocations
 ```
+
+For private repos, set `GITHUB_TOKEN` in your WSL terminal to a token that can
+only read the repos you need, and add `-e GITHUB_TOKEN` to `docker run`.
 
 To run the tests, open the dev container and run `go test -race ./...` from
 `runner/go/`.
