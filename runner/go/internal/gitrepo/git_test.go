@@ -1,4 +1,4 @@
-package main
+package gitrepo
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-var testRepo = Repo{owner: "octo", name: "demo"}
+var testName = Name{owner: "octo", name: "demo"}
 
 // source is a small repo for tests to clone.
 type source struct {
@@ -69,7 +69,7 @@ type commits struct{ first, second, merge string }
 //	first (day1) -- second (day2) -- merge (day4)   main
 //	                      \-- side (day3) --/
 //	                      \-- wip (day3)            wip, not merged
-func cloneDemo(t *testing.T) (gitRepo, commits) {
+func cloneDemo(t *testing.T) (Repo, commits) {
 	t.Helper()
 	root := t.TempDir()
 	s := source{t, filepath.Join(root, "octo", "demo.git")}
@@ -97,7 +97,7 @@ func cloneDemo(t *testing.T) (gitRepo, commits) {
 	s.git(day4, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
 	ids.merge = s.git(day4, "rev-parse", "HEAD")
 
-	clone, err := cloner{baseURL: "file://" + root}.clone(t.Context(), testRepo, filepath.Join(t.TempDir(), "clone"))
+	clone, err := Cloner{BaseURL: "file://" + root}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func cloneDemo(t *testing.T) (gitRepo, commits) {
 }
 
 func TestCloneReportsAMissingRepo(t *testing.T) {
-	_, err := cloner{baseURL: "file://" + t.TempDir()}.clone(t.Context(), testRepo, filepath.Join(t.TempDir(), "clone"))
+	_, err := Cloner{BaseURL: "file://" + t.TempDir()}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
 	if err == nil || !strings.Contains(err.Error(), "clone octo/demo") {
 		t.Fatalf("got %v", err)
 	}
@@ -114,7 +114,7 @@ func TestCloneReportsAMissingRepo(t *testing.T) {
 func TestCloneStopsWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := (cloner{baseURL: "file://" + t.TempDir()}).clone(ctx, testRepo, t.TempDir()); err == nil {
+	if _, err := (Cloner{BaseURL: "file://" + t.TempDir()}).Clone(ctx, testName, t.TempDir()); err == nil {
 		t.Fatal("want an error")
 	}
 }
@@ -131,7 +131,7 @@ func TestCloneSendsTheTokenAndKeepsItOutOfErrors(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := cloner{baseURL: server.URL, token: token}.clone(t.Context(), testRepo, filepath.Join(t.TempDir(), "clone"))
+	_, err := Cloner{BaseURL: server.URL, Token: token}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
 	if !authorized.Load() {
 		t.Error("the server didn't get the token")
 	}
@@ -151,34 +151,22 @@ func TestCloneExplainsARefusedLogin(t *testing.T) {
 	defer server.Close()
 
 	for _, token := range []string{"", "expired"} {
-		_, err := cloner{baseURL: server.URL, token: token}.clone(t.Context(), testRepo, filepath.Join(t.TempDir(), "clone"))
+		_, err := Cloner{BaseURL: server.URL, Token: token}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
 		if err == nil || !strings.Contains(err.Error(), "GITHUB_TOKEN") {
 			t.Errorf("with token %q: %v", token, err)
 		}
 	}
 }
 
-func TestAgentCleansUpAfterItself(t *testing.T) {
-	temp := t.TempDir()
-	t.Setenv("TMPDIR", temp)
-	// The clone fails, which is when cleanup is easiest to forget.
-	if err := (agent{cloner{baseURL: "file:///nowhere"}}).run(t.Context(), testRepo); err == nil {
-		t.Error("want an error")
-	}
-	if left, _ := os.ReadDir(temp); len(left) != 0 {
-		t.Errorf("left behind: %v", left)
-	}
-}
-
-func call(t *testing.T, repo gitRepo, name string, args map[string]any) (string, error) {
+func call(t *testing.T, repo Repo, name string, args map[string]any) (string, error) {
 	t.Helper()
 	input, err := json.Marshal(args)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tool := range repo.tools() {
-		if tool.name == name {
-			return tool.run(t.Context(), input)
+	for _, tool := range repo.Tools() {
+		if tool.Name == name {
+			return tool.Run(t.Context(), input)
 		}
 	}
 	t.Fatalf("no tool called %s", name)

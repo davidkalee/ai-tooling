@@ -1,4 +1,5 @@
-package main
+// Package server answers the HTTP requests that AgentCore Runtime makes.
+package server
 
 import (
 	"context"
@@ -7,11 +8,14 @@ import (
 	"net/http"
 	"runtime/debug"
 	"sync/atomic"
+
+	"github.com/davidkalee/ai-tooling/runner/go/internal/gitrepo"
 )
 
 const maxBodyBytes = 64 << 10
 
-type job func(context.Context, Repo) error
+// Job is the work an invocation starts.
+type Job func(context.Context, gitrepo.Name) error
 
 // server answers the two endpoints AgentCore Runtime calls: POST /invocations
 // to start work and GET /ping to ask how the container is doing.
@@ -22,13 +26,15 @@ type job func(context.Context, Repo) error
 type server struct {
 	// ctx outlives any one request. It's cancelled when the server shuts down.
 	ctx context.Context
-	job job
+	job Job
 	// busy is true during a job. AgentCore gives each session its own
 	// container, and a session runs one job at a time.
 	busy atomic.Bool
 }
 
-func newHandler(ctx context.Context, job job) http.Handler {
+// NewHandler returns a handler that runs job for each invocation. Cancelling
+// ctx tells a running job to stop.
+func NewHandler(ctx context.Context, job Job) http.Handler {
 	s := &server{ctx: ctx, job: job}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ping", s.ping)
@@ -58,7 +64,7 @@ func (s *server) invoke(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "started", "repo": invocation.Repo})
 }
 
-func (s *server) run(repo Repo) {
+func (s *server) run(repo gitrepo.Name) {
 	log := slog.With("repo", repo.String())
 	defer s.busy.Store(false)
 	// A panic in a goroutine would otherwise end the whole process.

@@ -10,6 +10,10 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/davidkalee/ai-tooling/runner/go/internal/agent"
+	"github.com/davidkalee/ai-tooling/runner/go/internal/gitrepo"
+	"github.com/davidkalee/ai-tooling/runner/go/internal/server"
 )
 
 // AgentCore Runtime calls the container on this port.
@@ -27,18 +31,18 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	agent := agent{cloner: cloner{
-		baseURL: "https://github.com",
-		token:   os.Getenv("GITHUB_TOKEN"),
+	digest := agent.Agent{Cloner: gitrepo.Cloner{
+		BaseURL: "https://github.com",
+		Token:   os.Getenv("GITHUB_TOKEN"),
 	}}
-	server := &http.Server{
+	httpServer := &http.Server{
 		Addr:              address,
-		Handler:           newHandler(ctx, agent.run),
+		Handler:           server.NewHandler(ctx, digest.Run),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	failed := make(chan error, 1)
-	go func() { failed <- server.ListenAndServe() }()
+	go func() { failed <- httpServer.ListenAndServe() }()
 	slog.Info("starting", "address", address)
 
 	select {
@@ -50,5 +54,5 @@ func run() error {
 	slog.Info("shutting down")
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return server.Shutdown(shutdown)
+	return httpServer.Shutdown(shutdown)
 }

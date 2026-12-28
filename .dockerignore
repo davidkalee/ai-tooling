@@ -6,9 +6,10 @@
 !runner/go/go.mod
 !runner/go/go.sum
 !runner/go/*.go
+!runner/go/internal/
 
 # Go tests sit next to the code
-runner/go/*_test.go
+runner/go/**/*_test.go
 
 # Personal settings
 .claude/settings.local.json

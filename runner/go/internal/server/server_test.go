@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/davidkalee/ai-tooling/runner/go/internal/gitrepo"
 )
 
 const validBody = `{"repo": "octocat/hello-world"}`
@@ -43,7 +45,7 @@ func waitUntilHealthy(t *testing.T, handler http.Handler) {
 
 func TestReportsBusyOnlyWhileAJobRuns(t *testing.T) {
 	finish := make(chan struct{})
-	handler := newHandler(t.Context(), func(context.Context, Repo) error {
+	handler := NewHandler(t.Context(), func(context.Context, gitrepo.Name) error {
 		<-finish
 		return nil
 	})
@@ -69,12 +71,12 @@ func TestReportsBusyOnlyWhileAJobRuns(t *testing.T) {
 }
 
 func TestAFailedJobFreesTheServer(t *testing.T) {
-	for name, job := range map[string]job{
-		"error": func(context.Context, Repo) error { return errors.New("expected in this test") },
-		"panic": func(context.Context, Repo) error { panic("expected in this test") },
+	for name, job := range map[string]Job{
+		"error": func(context.Context, gitrepo.Name) error { return errors.New("expected in this test") },
+		"panic": func(context.Context, gitrepo.Name) error { panic("expected in this test") },
 	} {
 		t.Run(name, func(t *testing.T) {
-			handler := newHandler(t.Context(), job)
+			handler := NewHandler(t.Context(), job)
 			if got := post(t, handler, validBody); got != http.StatusOK {
 				t.Fatalf("status %d", got)
 			}
@@ -84,7 +86,7 @@ func TestAFailedJobFreesTheServer(t *testing.T) {
 }
 
 func TestABadRequestStartsNoJob(t *testing.T) {
-	handler := newHandler(t.Context(), func(context.Context, Repo) error {
+	handler := NewHandler(t.Context(), func(context.Context, gitrepo.Name) error {
 		t.Error("the job ran")
 		return nil
 	})

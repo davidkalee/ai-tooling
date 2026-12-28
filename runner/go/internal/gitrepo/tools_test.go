@@ -1,4 +1,4 @@
-package main
+package gitrepo
 
 import (
 	"encoding/json"
@@ -159,14 +159,14 @@ func TestToolsRejectBadArguments(t *testing.T) {
 // Guards against a schema that offers an argument the code doesn't accept.
 func TestSchemasMatchTheCode(t *testing.T) {
 	repo, _ := cloneDemo(t)
-	for _, tool := range repo.tools() {
-		if _, err := json.Marshal(tool.schema); err != nil {
-			t.Errorf("%s: %v", tool.name, err)
+	for _, tool := range repo.Tools() {
+		if _, err := json.Marshal(tool.Schema); err != nil {
+			t.Errorf("%s: %v", tool.Name, err)
 		}
-		for property := range tool.schema["properties"].(map[string]any) {
-			_, err := call(t, repo, tool.name, args{property: nil})
+		for property := range tool.Schema["properties"].(map[string]any) {
+			_, err := call(t, repo, tool.Name, args{property: nil})
 			if err != nil && strings.Contains(err.Error(), "invalid arguments") {
-				t.Errorf("%s.%s: %v", tool.name, property, err)
+				t.Errorf("%s.%s: %v", tool.Name, property, err)
 			}
 		}
 	}
