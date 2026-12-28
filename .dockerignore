@@ -1,0 +1,19 @@
+# Leave everything out of the image build except what it needs.
+*
+!CLAUDE.md
+!.claude/
+!context/
+!runner/go/go.mod
+!runner/go/go.sum
+!runner/go/*.go
+!runner/rust/Cargo.toml
+!runner/rust/Cargo.lock
+!runner/rust/src/
+
+# Go tests sit next to the code
+runner/go/*_test.go
+
+# Personal settings
+.claude/settings.local.json
+**/.env
+**/.env.*

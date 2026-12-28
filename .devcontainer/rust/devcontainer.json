@@ -1,0 +1,35 @@
+// Development environment for the Rust code in runner/rust/.
+// This is not the production image; that gets its own Dockerfile.
+{
+  "name": "ai-tooling (Rust)",
+  "image": "mcr.microsoft.com/devcontainers/rust:2-1-trixie",
+  "remoteUser": "vscode",
+
+  // Keep build output in a Docker volume. The repo is on the Windows drive,
+  // where compiling is slow.
+  "mounts": [
+    "source=ai-tooling-cargo-target,target=/cargo-target,type=volume"
+  ],
+  "containerEnv": {
+    "CARGO_TARGET_DIR": "/cargo-target"
+  },
+
+  // New volumes belong to root, so hand this one to the dev user.
+  "postCreateCommand": "sudo chown vscode:vscode /cargo-target && cargo --version",
+
+  // The port AgentCore Runtime expects the server to use.
+  "forwardPorts": [8080],
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        // rust-analyzer only looks one folder deep by itself.
+        "rust-analyzer.linkedProjects": ["runner/rust/Cargo.toml"]
+      }
+    }
+  }
+}

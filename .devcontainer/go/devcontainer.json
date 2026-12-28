@@ -1,0 +1,18 @@
+// Development environment for the Go code in runner/go/.
+// This is not the production image; that gets its own Dockerfile.
+{
+  "name": "ai-tooling (Go)",
+  "image": "mcr.microsoft.com/devcontainers/go:2-1.27-trixie",
+  "remoteUser": "vscode",
+
+  "postCreateCommand": "go version",
+
+  // The port AgentCore Runtime expects the server to use.
+  "forwardPorts": [8080],
+
+  "customizations": {
+    "vscode": {
+      "extensions": ["golang.go"]
+    }
+  }
+}
