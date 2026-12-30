@@ -99,8 +99,8 @@ prompt:
 ## Runner
 
 `runner/go/` is a hosted way to run a skill: a Go service in a container, built
-for Amazon Bedrock AgentCore Runtime. Give it a GitHub repo, and it runs one
-skill with a Bedrock model and emails the report. See
+for Amazon Bedrock AgentCore Runtime. Give it a GitHub, GitLab, or Bitbucket
+repo, and it runs one skill with a Bedrock model and emails the report. See
 [runner/go/README.md](runner/go/README.md) for setup and design choices.
 
 ## Add an agent

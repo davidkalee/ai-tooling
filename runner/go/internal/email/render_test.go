@@ -13,8 +13,9 @@ func TestRender(t *testing.T) {
 	}{
 		"formatting":     {"**Bold** and `code`", "<strong>Bold</strong> and <code>code</code>", nil},
 		"table":          {"| a |\n|---|\n| 1 |", "<td>1</td>", nil},
-		"GitHub link":    {"[PR 7](https://github.com/o/r/pull/7)", `<a href="https://github.com/o/r/pull/7">PR 7</a>`, nil},
+		"trusted link":   {"[PR 7](https://github.com/o/r/pull/7)", `<a href="https://github.com/o/r/pull/7">PR 7</a>`, nil},
 		"other link":     {"[Sign in](https://evil.example/x)", "Sign in (https://evil.example/x)", []string{"<a", "href"}},
+		"other host":     {"[PR](https://gitlab.com/o/r)", "PR (https://gitlab.com/o/r)", []string{"<a"}},
 		"lookalike link": {"[PR](https://github.com.evil.example/)", "PR (https://github.com.evil.example/)", []string{"<a"}},
 		"script link":    {"[x](javascript:alert(1))", "x (javascript:alert(1))", []string{"<a", "href"}},
 		"bare address":   {"<https://evil.example/>", "https://evil.example/", []string{"<a"}},
@@ -23,7 +24,7 @@ func TestRender(t *testing.T) {
 		"raw HTML":       {"Hi <img src=x onerror=alert(1)>\n\n<script>alert(1)</script>", "Hi ", []string{"<img", "<script"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			page, err := render(test.markdown)
+			page, err := render(newMarkdown("https://github.com/"), test.markdown)
 			if err != nil {
 				t.Fatal(err)
 			}

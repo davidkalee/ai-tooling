@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-var testName = Name{owner: "octo", name: "demo"}
+var testName = Name{path: "octo/demo"}
 
 // source is a small repo for tests to clone.
 type source struct {
@@ -97,7 +97,7 @@ func cloneDemo(t *testing.T) (Repo, commits) {
 	s.git(day4, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
 	ids.merge = s.git(day4, "rev-parse", "HEAD")
 
-	clone, err := Cloner{BaseURL: "file://" + root}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
+	clone, err := Cloner{Host: Host{URL: "file://" + root}}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func cloneDemo(t *testing.T) (Repo, commits) {
 }
 
 func TestCloneReportsAMissingRepo(t *testing.T) {
-	_, err := Cloner{BaseURL: "file://" + t.TempDir()}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
+	_, err := Cloner{Host: Host{URL: "file://" + t.TempDir()}}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
 	if err == nil || !strings.Contains(err.Error(), "clone octo/demo") {
 		t.Fatalf("got %v", err)
 	}
@@ -114,14 +114,14 @@ func TestCloneReportsAMissingRepo(t *testing.T) {
 func TestCloneStopsWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := (Cloner{BaseURL: "file://" + t.TempDir()}).Clone(ctx, testName, t.TempDir()); err == nil {
+	if _, err := (Cloner{Host: Host{URL: "file://" + t.TempDir()}}).Clone(ctx, testName, t.TempDir()); err == nil {
 		t.Fatal("want an error")
 	}
 }
 
 func TestCloneSendsTheTokenAndKeepsItOutOfErrors(t *testing.T) {
 	const token = "test-token"
-	want := "Basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:"+token))
+	want := "Basic " + base64.StdEncoding.EncodeToString([]byte("token-user:"+token))
 	var authorized atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") == want && r.URL.Path == "/octo/demo.git/info/refs" {
@@ -131,7 +131,7 @@ func TestCloneSendsTheTokenAndKeepsItOutOfErrors(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := Cloner{BaseURL: server.URL, Token: token}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
+	_, err := Cloner{Host: Host{URL: server.URL, TokenUser: "token-user"}, Token: token}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
 	if !authorized.Load() {
 		t.Error("the server didn't get the token")
 	}
@@ -151,8 +151,8 @@ func TestCloneExplainsARefusedLogin(t *testing.T) {
 	defer server.Close()
 
 	for _, token := range []string{"", "expired"} {
-		_, err := Cloner{BaseURL: server.URL, Token: token}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
-		if err == nil || !strings.Contains(err.Error(), "GITHUB_TOKEN") {
+		_, err := Cloner{Host: Host{URL: server.URL}, Token: token}.Clone(t.Context(), testName, filepath.Join(t.TempDir(), "clone"))
+		if err == nil || !strings.Contains(err.Error(), "GIT_TOKEN") {
 			t.Errorf("with token %q: %v", token, err)
 		}
 	}

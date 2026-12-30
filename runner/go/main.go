@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -51,7 +52,7 @@ func run() error {
 
 	failed := make(chan error, 1)
 	go func() { failed <- httpServer.ListenAndServe() }()
-	slog.Info("starting", "address", address, "skill", runner.Skill, "model", runner.ModelID, "email", runner.Send != nil)
+	slog.Info("starting", "address", address, "skill", runner.Skill, "model", runner.ModelID, "git_host", runner.Cloner.Host.URL, "email", runner.Send != nil)
 
 	select {
 	case err := <-failed:
@@ -66,7 +67,7 @@ func run() error {
 }
 
 // newAgent reads the settings. Each deployment runs one skill with one model,
-// and a missing setting stops the program instead of falling back to a default.
+// and a missing one of those stops the program instead of using a default.
 func newAgent(ctx context.Context) (agent.Agent, error) {
 	skill, err := requireEnv("SKILL")
 	if err != nil {
@@ -75,6 +76,10 @@ func newAgent(ctx context.Context) (agent.Agent, error) {
 	modelID, err := requireEnv("MODEL_ID")
 	if err != nil {
 		return agent.Agent{}, err
+	}
+	host, err := gitrepo.LookupHost(cmp.Or(os.Getenv("GIT_HOST"), "github.com"))
+	if err != nil {
+		return agent.Agent{}, fmt.Errorf("GIT_HOST: %w", err)
 	}
 	// The container starts in the folder that holds CLAUDE.md and the skills.
 	instructions, err := agent.LoadInstructions(os.DirFS("."), skill)
@@ -92,16 +97,13 @@ func newAgent(ctx context.Context) (agent.Agent, error) {
 		return agent.Agent{}, errors.New("AWS_REGION is not set")
 	}
 
-	send, err := newSend(awsConfig)
+	send, err := newSend(awsConfig, host)
 	if err != nil {
 		return agent.Agent{}, err
 	}
 
 	return agent.Agent{
-		Cloner: gitrepo.Cloner{
-			BaseURL: "https://github.com",
-			Token:   os.Getenv("GITHUB_TOKEN"),
-		},
+		Cloner:       gitrepo.Cloner{Host: host, Token: os.Getenv("GIT_TOKEN")},
 		Client:       bedrockruntime.NewFromConfig(awsConfig),
 		ModelID:      modelID,
 		Skill:        skill,
@@ -112,12 +114,12 @@ func newAgent(ctx context.Context) (agent.Agent, error) {
 
 // newSend returns nil if no email settings are given, which leaves reports in
 // the logs. Setting only one of the two is a mistake.
-func newSend(awsConfig aws.Config) (func(context.Context, string, string) error, error) {
+func newSend(awsConfig aws.Config, host gitrepo.Host) (func(context.Context, string, string) error, error) {
 	from, to := os.Getenv("EMAIL_FROM"), os.Getenv("EMAIL_TO")
 	if from == "" && to == "" {
 		return nil, nil
 	}
-	sender, err := email.NewSender(sesv2.NewFromConfig(awsConfig), from, to)
+	sender, err := email.NewSender(sesv2.NewFromConfig(awsConfig), from, to, host.URL+"/")
 	if err != nil {
 		return nil, fmt.Errorf("EMAIL_FROM and EMAIL_TO: %w", err)
 	}

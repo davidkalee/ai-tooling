@@ -72,7 +72,7 @@ func TestAgentReportsOnARealClone(t *testing.T) {
 		reply("tool_use", toolUse("a", "git_log", `{"limit":5}`)),
 		reply("end_turn", text("The digest.")))
 	agent := Agent{
-		Cloner:       gitrepo.Cloner{BaseURL: "file://" + root},
+		Cloner:       gitrepo.Cloner{Host: gitrepo.Host{URL: "file://" + root}},
 		Client:       fake.client,
 		ModelID:      claude,
 		Skill:        "weekly-code-digest",
@@ -83,7 +83,7 @@ func TestAgentReportsOnARealClone(t *testing.T) {
 	}
 
 	prompt := fmt.Sprint(fake.requests[0].Messages[0])
-	if !strings.Contains(prompt, "weekly-code-digest") || !strings.Contains(prompt, "octo/demo") {
+	if !strings.Contains(prompt, "weekly-code-digest") || !strings.Contains(prompt, root+"/octo/demo") {
 		t.Errorf("prompt = %s", prompt)
 	}
 	if result := fmt.Sprint(fake.requests[1].Messages[2]); !strings.Contains(result, "Add checkout") {
@@ -102,7 +102,7 @@ func TestAgentSendsTheReport(t *testing.T) {
 			logs := captureLogs(t)
 			var subject, sent string
 			agent := Agent{
-				Cloner:  gitrepo.Cloner{BaseURL: "file://" + root},
+				Cloner:  gitrepo.Cloner{Host: gitrepo.Host{URL: "file://" + root}},
 				Client:  newFakeBedrock(t, reply("end_turn", text("The digest."))).client,
 				ModelID: claude,
 				Skill:   "weekly-code-digest",
@@ -131,7 +131,7 @@ func TestAgentSendsTheReport(t *testing.T) {
 func TestAgentCleansUpAfterAFailure(t *testing.T) {
 	checkClean := useTempDir(t)
 	// The clone fails, which is when cleanup is easiest to forget.
-	agent := Agent{Cloner: gitrepo.Cloner{BaseURL: "file:///nowhere"}}
+	agent := Agent{Cloner: gitrepo.Cloner{Host: gitrepo.Host{URL: "file:///nowhere"}}}
 	if err := agent.Run(t.Context(), demoName(t)); err == nil {
 		t.Error("want an error")
 	}

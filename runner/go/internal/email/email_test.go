@@ -49,11 +49,11 @@ func TestSend(t *testing.T) {
 		}
 		fmt.Fprint(w, `{"MessageId":"1"}`)
 	})
-	sender, err := NewSender(client, "Digest <digest@example.com>", "ada@example.com, Bo <bo@example.com>")
+	sender, err := NewSender(client, "Digest <digest@example.com>", "ada@example.com, Bo <bo@example.com>", "https://gitlab.com/")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sender.Send(t.Context(), "Résumé of the week", "# Hi\n\n5 → 6"); err != nil {
+	if err := sender.Send(t.Context(), "Résumé of the week", "# Hi\n\n5 → 6 [MR](https://gitlab.com/o/r)"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -71,10 +71,10 @@ func TestSend(t *testing.T) {
 	if message.Subject != (part{"Résumé of the week", "UTF-8"}) {
 		t.Errorf("subject = %v", message.Subject)
 	}
-	if message.Body.Text != (part{"# Hi\n\n5 → 6", "UTF-8"}) {
+	if message.Body.Text != (part{"# Hi\n\n5 → 6 [MR](https://gitlab.com/o/r)", "UTF-8"}) {
 		t.Errorf("text = %v", message.Body.Text)
 	}
-	if html := message.Body.Html; html.Charset != "UTF-8" || !strings.Contains(html.Data, "<h1>Hi</h1>") || !strings.Contains(html.Data, "5 → 6") {
+	if html := message.Body.Html; html.Charset != "UTF-8" || !strings.Contains(html.Data, "<h1>Hi</h1>") || !strings.Contains(html.Data, `5 → 6 <a href="https://gitlab.com/o/r">MR</a>`) {
 		t.Errorf("html = %v", html)
 	}
 }
@@ -85,7 +85,7 @@ func TestSendReportsSESErrors(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 		fmt.Fprint(w, `{"message":"Email address is not verified."}`)
 	})
-	sender, err := NewSender(client, "a@example.com", "b@example.com")
+	sender, err := NewSender(client, "a@example.com", "b@example.com", "https://gitlab.com/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestNewSenderRejectsBadAddresses(t *testing.T) {
 		{"a@example.com", "b@example.com, nope"},
 		{"a@example.com\r\nBcc: c@example.com", "b@example.com"},
 	} {
-		if _, err := NewSender(nil, test[0], test[1]); err == nil {
+		if _, err := NewSender(nil, test[0], test[1], "https://gitlab.com/"); err == nil {
 			t.Errorf("from %q to %q: want an error", test[0], test[1])
 		}
 	}

@@ -1,4 +1,4 @@
-// Package gitrepo clones GitHub repos and gives an agent read-only tools for them.
+// Package gitrepo clones git repos and gives an agent read-only tools for them.
 package gitrepo
 
 import (
@@ -20,8 +20,7 @@ const (
 
 // Cloner makes the local copy of a repo that the agent's tools read.
 type Cloner struct {
-	// BaseURL is where repos live, such as "https://github.com".
-	BaseURL string
+	Host Host
 	// Token gives read access to private repos. It may be empty.
 	Token string
 }
@@ -33,25 +32,25 @@ func (c Cloner) Clone(ctx context.Context, name Name, dir string) (Repo, error) 
 	ctx, cancel := context.WithTimeout(ctx, cloneTimeout)
 	defer cancel()
 
-	scheme, _, _ := strings.Cut(c.BaseURL, "://")
+	scheme, _, _ := strings.Cut(c.Host.URL, "://")
 	env := []string{"GIT_ALLOW_PROTOCOL=" + scheme}
 	if c.Token != "" {
 		// Passed in the environment, so the token shows up in neither the
 		// process list nor the clone's config file.
-		credentials := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + c.Token))
+		credentials := base64.StdEncoding.EncodeToString([]byte(c.Host.TokenUser + ":" + c.Token))
 		env = append(env,
 			"GIT_CONFIG_COUNT=1",
-			"GIT_CONFIG_KEY_0=http."+c.BaseURL+"/.extraHeader",
+			"GIT_CONFIG_KEY_0=http."+c.Host.URL+"/.extraHeader",
 			"GIT_CONFIG_VALUE_0=Authorization: Basic "+credentials,
 		)
 	}
 
-	url := c.BaseURL + "/" + name.String() + ".git"
+	url := c.Host.URL + "/" + name.String() + ".git"
 	if _, _, err := runGit(ctx, env, maxToolOutput, "clone", "--quiet", "--bare", "--", url, dir); err != nil {
-		// GitHub asks for a login in all of these cases, to avoid revealing
-		// which private repos exist.
+		// Hosts ask for a login in all of these cases, to avoid revealing which
+		// private repos exist.
 		if strings.Contains(err.Error(), "could not read Username") {
-			err = errors.New("the repo doesn't exist, or it's private and GITHUB_TOKEN is missing, expired, or can't read it")
+			err = errors.New("the repo doesn't exist, or GIT_TOKEN is missing, expired, or can't read it")
 		}
 		return Repo{}, fmt.Errorf("clone %s: %w", name, err)
 	}

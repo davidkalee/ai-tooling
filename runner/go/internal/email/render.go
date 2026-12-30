@@ -11,9 +11,6 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// trustedLinks is the only place a link in an email may lead.
-const trustedLinks = "https://github.com/"
-
 // Outlook on Windows supports only simple CSS, so this stays basic.
 const (
 	pageStart = `<!DOCTYPE html>
@@ -32,15 +29,19 @@ hr { border: 0; border-top: 1px solid #d1d5db; margin-top: 24px; }
 	pageEnd = "</body></html>\n"
 )
 
+// newMarkdown returns a converter for reports.
+//
 // A report describes a repo that other people can write to, so its text could
 // have been shaped by someone hostile. goldmark drops raw HTML by default;
 // safeLinks takes care of links and images.
-var markdown = goldmark.New(
-	goldmark.WithExtensions(extension.Table),
-	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(safeLinks{}, 100))),
-)
+func newMarkdown(trustedURL string) goldmark.Markdown {
+	return goldmark.New(
+		goldmark.WithExtensions(extension.Table),
+		goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(safeLinks{trustedURL}, 100))),
+	)
+}
 
-func render(report string) (string, error) {
+func render(markdown goldmark.Markdown, report string) (string, error) {
 	var page bytes.Buffer
 	page.WriteString(pageStart)
 	if err := markdown.Convert([]byte(report), &page); err != nil {
@@ -50,19 +51,23 @@ func render(report string) (string, error) {
 	return page.String(), nil
 }
 
-type safeLinks struct{}
+type safeLinks struct {
+	// trustedURL is where a link must start to stay a link. It ends in a slash,
+	// so a longer domain can't match.
+	trustedURL string
+}
 
-func (safeLinks) RegisterFuncs(register renderer.NodeRendererFuncRegisterer) {
-	register.Register(ast.KindLink, renderLink)
+func (s safeLinks) RegisterFuncs(register renderer.NodeRendererFuncRegisterer) {
+	register.Register(ast.KindLink, s.renderLink)
 	register.Register(ast.KindAutoLink, renderAutoLink)
 	register.Register(ast.KindImage, renderImage)
 }
 
-// renderLink keeps links to GitHub. For any other, it shows the address as text
+// renderLink keeps links to the trusted site. For any other, it shows the address as text
 // after the label, so a label can't hide where it leads.
-func renderLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+func (s safeLinks) renderLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	destination := string(node.(*ast.Link).Destination)
-	switch trusted := strings.HasPrefix(destination, trustedLinks); {
+	switch trusted := strings.HasPrefix(destination, s.trustedURL); {
 	case trusted && entering:
 		w.WriteString(`<a href="`)
 		w.Write(util.EscapeHTML(util.URLEscape([]byte(destination), true)))

@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
+	"github.com/yuin/goldmark"
 )
 
 // API is the one SES operation a Sender needs.
@@ -22,13 +23,15 @@ type API interface {
 // when the program starts, so neither a request nor the model can choose who
 // gets a report.
 type Sender struct {
-	client API
-	from   string
-	to     []string
+	client   API
+	from     string
+	to       []string
+	markdown goldmark.Markdown
 }
 
-// NewSender checks the addresses. to may list several, separated by commas.
-func NewSender(client API, from, to string) (*Sender, error) {
+// NewSender checks the addresses. to may list several, separated by commas. Only
+// links that start with trustedURL can be clicked in the emails.
+func NewSender(client API, from, to, trustedURL string) (*Sender, error) {
 	if from == "" || to == "" {
 		return nil, errors.New("both the sender and the recipient must be set")
 	}
@@ -40,7 +43,7 @@ func NewSender(client API, from, to string) (*Sender, error) {
 	if err != nil {
 		return nil, fmt.Errorf("recipient addresses: %w", err)
 	}
-	s := &Sender{client: client, from: sender.String()}
+	s := &Sender{client: client, from: sender.String(), markdown: newMarkdown(trustedURL)}
 	for _, recipient := range recipients {
 		s.to = append(s.to, recipient.String())
 	}
@@ -49,8 +52,8 @@ func NewSender(client API, from, to string) (*Sender, error) {
 
 // Send emails a Markdown report as HTML, with the Markdown itself as the plain
 // text version.
-func (s *Sender) Send(ctx context.Context, subject, markdown string) error {
-	html, err := render(markdown)
+func (s *Sender) Send(ctx context.Context, subject, report string) error {
+	html, err := render(s.markdown, report)
 	if err != nil {
 		return fmt.Errorf("render email: %w", err)
 	}
@@ -59,7 +62,7 @@ func (s *Sender) Send(ctx context.Context, subject, markdown string) error {
 		Destination:      &types.Destination{ToAddresses: s.to},
 		Content: &types.EmailContent{Simple: &types.Message{
 			Subject: content(subject),
-			Body:    &types.Body{Html: content(html), Text: content(markdown)},
+			Body:    &types.Body{Html: content(html), Text: content(report)},
 		}},
 	})
 	if err != nil {

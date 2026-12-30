@@ -9,8 +9,8 @@ run properly today.
 
 ## How it works
 
-1. `POST /invocations` names a GitHub repo. The runner replies right away and
-   does the work in the background. Meanwhile `GET /ping` answers
+1. `POST /invocations` names a repo. The runner replies right away and does
+   the work in the background. Meanwhile `GET /ping` answers
    `HealthyBusy`, so AgentCore keeps the container alive.
 2. It clones the repo into temporary storage, which it deletes afterwards.
 3. It gives the model the rules in `CLAUDE.md`, the files in `context/`, the
@@ -48,7 +48,8 @@ one is missing.
 | `AWS_REGION` | Region for Bedrock and SES. Required, unless your AWS profile sets one. |
 | `EMAIL_FROM` | Sender, e.g. `Code digest <digest@example.com>`. Must be verified in SES in that region. |
 | `EMAIL_TO` | Who gets the report, separated by commas. Set both email settings or neither. |
-| `GITHUB_TOKEN` | Only for private repos. Use a token that can only read the repos you need. |
+| `GIT_HOST` | Where repos are cloned from: `github.com` (the default), `gitlab.com`, or `bitbucket.org`. |
+| `GIT_TOKEN` | Token for that host. Only for private repos; see below. |
 
 It also needs AWS credentials that allow:
 
@@ -56,6 +57,24 @@ It also needs AWS credentials that allow:
 - `ses:SendEmail` for the sender, if you use email
 
 If SES is still in its sandbox, the recipients must be verified too.
+
+### Git hosts
+
+Each deployment uses one host, so a request can't send the token anywhere
+else. To cover two hosts, run two deployments. Self-hosted servers aren't
+supported yet.
+
+Use a token that can only read the repos you need:
+
+| Host | Token | Permission |
+|------|-------|------------|
+| `github.com` | Fine-grained personal access token | Contents: read-only |
+| `gitlab.com` | Personal or project access token | `read_repository` |
+| `bitbucket.org` | Repository access token | `repository` (read) |
+| `bitbucket.org` | API token | `read:repository:bitbucket` |
+
+A wrong or expired token fails for public repos too, so leave `GIT_TOKEN` out
+if you don't need it.
 
 ## Run it locally
 
@@ -76,8 +95,10 @@ docker run --rm -p 8080:8080 \
 ```
 
 - **Email:** also pass `-e EMAIL_FROM=...` and `-e EMAIL_TO=...`.
-- **Private repos:** set `GITHUB_TOKEN` in the terminal, then also pass
-  `-e GITHUB_TOKEN`.
+- **GitLab or Bitbucket:** also pass `-e GIT_HOST=gitlab.com` or
+  `-e GIT_HOST=bitbucket.org`.
+- **Private repos:** set `GIT_TOKEN` in the terminal, then also pass
+  `-e GIT_TOKEN`.
 
 In another terminal:
 
@@ -85,6 +106,8 @@ In another terminal:
 curl localhost:8080/ping
 curl -H 'content-type: application/json' -d '{"repo":"owner/name"}' localhost:8080/invocations
 ```
+
+On GitLab, include any subgroups: `{"repo":"group/subgroup/name"}`.
 
 ## Test it
 
@@ -113,7 +136,7 @@ stand-ins for Bedrock and SES.
 - **The repo is treated as untrusted.** Its text could try to steer the model,
   so what the model can do is limited:
   - The git tools only read, and run no code from the repo.
-  - The model never sees the GitHub token or AWS credentials.
+  - The model never sees the git token or AWS credentials.
   - Email recipients are fixed at startup.
-  - In the email, only links to GitHub are clickable, and images and raw HTML
-    are removed.
+  - In the email, only links to the git host are clickable, and images and
+    raw HTML are removed.

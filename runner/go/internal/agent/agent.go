@@ -45,8 +45,8 @@ func (a Agent) Run(ctx context.Context, repo gitrepo.Name) error {
 	}
 	slog.Info("repo cloned", "repo", repo.String())
 
-	prompt := fmt.Sprintf("Run the %s skill on the GitHub repo %s. The time now is %s.",
-		a.Skill, repo, time.Now().UTC().Format(time.RFC3339))
+	prompt := fmt.Sprintf("Run the %s skill on the repo %s, from %s/%s. The time now is %s.",
+		a.Skill, repo, a.Cloner.Host.URL, repo, time.Now().UTC().Format(time.RFC3339))
 	report, err := loop{
 		client:  a.Client,
 		modelID: a.ModelID,

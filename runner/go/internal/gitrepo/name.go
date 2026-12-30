@@ -3,33 +3,36 @@ package gitrepo
 import (
 	"errors"
 	"regexp"
+	"slices"
+	"strings"
 )
 
-// Name is a GitHub repository, written "owner/name".
+// Name is a repo's path on its host, written "owner/name". On GitLab it can be
+// longer, such as "group/subgroup/name".
 //
-// The value ends up in a git command and a file path, so only the characters
-// GitHub itself allows get through.
+// The value ends up in a git command and a URL, so only plain characters get
+// through.
 type Name struct {
-	owner, name string
+	path string
 }
 
 // ErrInvalidName reports a name that isn't "owner/name".
 var ErrInvalidName = errors.New(`repo must look like "owner/name"`)
 
-var namePattern = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9_.][A-Za-z0-9_.-]*)$`)
+var namePattern = regexp.MustCompile(`^[A-Za-z0-9_.][A-Za-z0-9_.-]*(/[A-Za-z0-9_.][A-Za-z0-9_.-]*)+$`)
 
-// ParseName checks value and splits it into its parts.
+// ParseName checks that value is a repo name.
 func ParseName(value string) (Name, error) {
-	match := namePattern.FindStringSubmatch(value)
-	if match == nil || match[2] == "." || match[2] == ".." {
+	parts := strings.Split(value, "/")
+	if !namePattern.MatchString(value) || slices.Contains(parts, ".") || slices.Contains(parts, "..") {
 		return Name{}, ErrInvalidName
 	}
-	return Name{owner: match[1], name: match[2]}, nil
+	return Name{path: value}, nil
 }
 
-func (n Name) String() string { return n.owner + "/" + n.name }
+func (n Name) String() string { return n.path }
 
-func (n Name) MarshalText() ([]byte, error) { return []byte(n.String()), nil }
+func (n Name) MarshalText() ([]byte, error) { return []byte(n.path), nil }
 
 func (n *Name) UnmarshalText(text []byte) (err error) {
 	*n, err = ParseName(string(text))
