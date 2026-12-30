@@ -17,6 +17,7 @@ ai-tooling/
 │       ├── deploy-verify/SKILL.md       # Post-deploy health check playbook
 │       ├── weekly-slo-report/SKILL.md   # Weekly SLO / error-budget report playbook
 │       ├── weekly-code-digest/SKILL.md  # Weekly "what changed in this repo" digest
+│       ├── cve-triage/SKILL.md          # CVE triage playbook (not written yet)
 │       └── pg-collector/
 │           ├── SKILL.md                 # Helper: Postgres diagnostics, used by sre-triage
 │           └── README.md                # Human setup: psql, script, read-only role, pgpass paths
@@ -25,8 +26,8 @@ ai-tooling/
 │   └── database.md               # Data stores, replicas, backups
 ├── runbooks/                     # One file per alert; agents cite them, humans run them
 │   └── _template.md
-├── runner/                       # Service that will run skills on AgentCore Runtime
-│   └── go/                       # HTTP server, repo cloning, and read-only git tools
+├── runner/                       # Service that runs skills on AgentCore Runtime
+│   └── go/                       # The Go version; has its own README
 └── templates/
     └── SKILL.template.md         # Starting point for a new agent
 ```
@@ -97,57 +98,10 @@ prompt:
 
 ## Runner
 
-`runner/` is a hosted version: a container for Amazon Bedrock AgentCore
-Runtime. It's written in Go, in `runner/go/`. `POST /invocations` clones a
-GitHub repo into temporary storage and runs one skill on it, using a model on
-Bedrock and read-only git tools. It then emails the report through Amazon SES.
-Without the email settings, or if sending fails, the report goes to the logs
-instead, where anyone who can read the logs can read it.
-
-Its only tools are for git, so `weekly-code-digest` is the one skill it can
-run properly today.
-
-| Setting | What it is |
-|---------|------------|
-| `SKILL` | Skill to run, e.g. `weekly-code-digest`. Required. |
-| `MODEL_ID` | Bedrock model or inference profile ID, e.g. `us.anthropic.claude-sonnet-5-5`. It must support tools in the Converse API. Required. |
-| `AWS_REGION` | Region for Bedrock and SES. Required, unless your AWS profile sets one. |
-| `EMAIL_FROM` | Sender, e.g. `Code digest <digest@example.com>`. Must be verified in SES in that region. |
-| `EMAIL_TO` | Who gets the report, separated by commas. Set both email settings or neither. |
-| `GITHUB_TOKEN` | Only for private repos. |
-
-It also needs AWS credentials that allow `bedrock:InvokeModel` for the model
-and, for email, `ses:SendEmail` for the sender. Each run costs money. If SES is
-still in its sandbox, the recipients must be verified too.
-
-In a WSL terminal, from the repo root, with an AWS profile set up in WSL:
-
-```
-docker build -f runner/go/Dockerfile -t ai-tooling-runner-go .
-docker run --rm -p 8080:8080 \
-  -e SKILL=weekly-code-digest \
-  -e MODEL_ID=us.anthropic.claude-sonnet-5-5 \
-  -e AWS_REGION=us-east-1 \
-  -e AWS_PROFILE \
-  -v ~/.aws:/home/runner/.aws:ro \
-  ai-tooling-runner-go
-```
-
-To send the report by email, also pass `-e EMAIL_FROM=...` and
-`-e EMAIL_TO=...`.
-
-In another terminal:
-
-```
-curl localhost:8080/ping
-curl -H 'content-type: application/json' -d '{"repo":"owner/name"}' localhost:8080/invocations
-```
-
-For private repos, set `GITHUB_TOKEN` in your WSL terminal to a token that can
-only read the repos you need, and add `-e GITHUB_TOKEN` to `docker run`.
-
-To run the tests, open the dev container and run `go test -race ./...` from
-`runner/go/`.
+`runner/go/` is a hosted way to run a skill: a Go service in a container, built
+for Amazon Bedrock AgentCore Runtime. Give it a GitHub repo, and it runs one
+skill with a Bedrock model and emails the report. See
+[runner/go/README.md](runner/go/README.md) for setup and design choices.
 
 ## Add an agent
 
@@ -174,10 +128,9 @@ To run the tests, open the dev container and run `go test -race ./...` from
 ## TODO
 
 - [ ] Implement Datadog log scanning in `sre-triage` skill.
-- [ ] Add a `cve-triage` skill.
+- [ ] Write the `cve-triage` skill. Its `SKILL.md` is still empty.
 - [ ] Add evals.
-- [ ] Add a runner example in `runner/`: a webhook receiver that maps events
-      to skills, and a worker that runs the skill headless and posts the
-      result. Decide first: hosting (Lambda receiver + Fargate worker, or
-      EC2) and `claude -p` vs the Agent SDK. Needs a read-only allow list in
-      `.claude/settings.json` so unattended runs aren't blocked.
+- [x] Add a runner in `runner/`: a container that runs a skill unattended and
+      emails the result.
+- [ ] Add a webhook receiver that maps events, such as alerts, to skills and
+      starts the runner. Decide where to host it (e.g. Lambda).
