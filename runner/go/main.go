@@ -4,12 +4,17 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 
 	"github.com/davidkalee/ai-tooling/runner/go/internal/agent"
 	"github.com/davidkalee/ai-tooling/runner/go/internal/gitrepo"
@@ -31,19 +36,19 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	digest := agent.Agent{Cloner: gitrepo.Cloner{
-		BaseURL: "https://github.com",
-		Token:   os.Getenv("GITHUB_TOKEN"),
-	}}
+	runner, err := newAgent(ctx)
+	if err != nil {
+		return err
+	}
 	httpServer := &http.Server{
 		Addr:              address,
-		Handler:           server.NewHandler(ctx, digest.Run),
+		Handler:           server.NewHandler(ctx, runner.Run),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	failed := make(chan error, 1)
 	go func() { failed <- httpServer.ListenAndServe() }()
-	slog.Info("starting", "address", address)
+	slog.Info("starting", "address", address, "skill", runner.Skill, "model", runner.ModelID)
 
 	select {
 	case err := <-failed:
@@ -55,4 +60,51 @@ func run() error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return httpServer.Shutdown(shutdown)
+}
+
+// newAgent reads the settings. Each deployment runs one skill with one model,
+// and a missing setting stops the program instead of falling back to a default.
+func newAgent(ctx context.Context) (agent.Agent, error) {
+	skill, err := requireEnv("SKILL")
+	if err != nil {
+		return agent.Agent{}, err
+	}
+	modelID, err := requireEnv("MODEL_ID")
+	if err != nil {
+		return agent.Agent{}, err
+	}
+	// The container starts in the folder that holds CLAUDE.md and the skills.
+	instructions, err := agent.LoadInstructions(os.DirFS("."), skill)
+	if err != nil {
+		return agent.Agent{}, fmt.Errorf("load skill: %w", err)
+	}
+
+	// Credentials come from the runtime's IAM role, or from the usual AWS
+	// settings when running locally.
+	awsConfig, err := config.LoadDefaultConfig(ctx, config.WithRetryMaxAttempts(5))
+	if err != nil {
+		return agent.Agent{}, fmt.Errorf("load AWS settings: %w", err)
+	}
+	if awsConfig.Region == "" {
+		return agent.Agent{}, errors.New("AWS_REGION is not set")
+	}
+
+	return agent.Agent{
+		Cloner: gitrepo.Cloner{
+			BaseURL: "https://github.com",
+			Token:   os.Getenv("GITHUB_TOKEN"),
+		},
+		Client:       bedrockruntime.NewFromConfig(awsConfig),
+		ModelID:      modelID,
+		Skill:        skill,
+		Instructions: instructions,
+	}, nil
+}
+
+func requireEnv(name string) (string, error) {
+	value := os.Getenv(name)
+	if value == "" {
+		return "", fmt.Errorf("%s is not set", name)
+	}
+	return value, nil
 }

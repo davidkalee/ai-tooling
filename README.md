@@ -97,16 +97,36 @@ prompt:
 
 ## Runner
 
-`runner/` is the start of a hosted version: a container for Amazon Bedrock
-AgentCore Runtime. It's written in Go, in `runner/go/`. So far,
-`POST /invocations` clones the repo into temporary storage and sets up the
-agent's read-only git tools, but it doesn't run a skill yet.
+`runner/` is a hosted version: a container for Amazon Bedrock AgentCore
+Runtime. It's written in Go, in `runner/go/`. `POST /invocations` clones a
+GitHub repo into temporary storage and runs one skill on it, using a model on
+Bedrock and read-only git tools. For now the report goes to the logs, so
+anyone who can read the logs can read it.
 
-In a WSL terminal, from the repo root:
+Its only tools are for git, so `weekly-code-digest` is the one skill it can
+run properly today.
+
+| Setting | What it is |
+|---------|------------|
+| `SKILL` | Skill to run, e.g. `weekly-code-digest`. Required. |
+| `MODEL_ID` | Bedrock model or inference profile ID, e.g. `us.anthropic.claude-sonnet-5-5`. It must support tools in the Converse API. Required. |
+| `AWS_REGION` | Region to call Bedrock in. Required, unless your AWS profile sets one. |
+| `GITHUB_TOKEN` | Only for private repos. |
+
+It also needs AWS credentials that allow `bedrock:InvokeModel` for the model.
+Each run costs money.
+
+In a WSL terminal, from the repo root, with an AWS profile set up in WSL:
 
 ```
 docker build -f runner/go/Dockerfile -t ai-tooling-runner-go .
-docker run --rm -p 8080:8080 ai-tooling-runner-go
+docker run --rm -p 8080:8080 \
+  -e SKILL=weekly-code-digest \
+  -e MODEL_ID=us.anthropic.claude-sonnet-5-5 \
+  -e AWS_REGION=us-east-1 \
+  -e AWS_PROFILE \
+  -v ~/.aws:/home/runner/.aws:ro \
+  ai-tooling-runner-go
 ```
 
 In another terminal:

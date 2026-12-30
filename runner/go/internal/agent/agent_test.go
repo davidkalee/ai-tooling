@@ -1,24 +1,91 @@
 package agent
 
 import (
+	"bytes"
+	"fmt"
+	"log/slog"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/davidkalee/ai-tooling/runner/go/internal/gitrepo"
 )
 
-func TestAgentCleansUpAfterItself(t *testing.T) {
-	repo, err := gitrepo.ParseName("octo/demo")
+func demoName(t *testing.T) gitrepo.Name {
+	t.Helper()
+	name, err := gitrepo.ParseName("octo/demo")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return name
+}
+
+// useTempDir makes the agent clone into a folder that the test can check.
+func useTempDir(t *testing.T) (check func()) {
+	t.Helper()
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
+	return func() {
+		t.Helper()
+		if left, _ := os.ReadDir(temp); len(left) != 0 {
+			t.Errorf("left behind: %v", left)
+		}
+	}
+}
+
+func TestAgentReportsOnARealClone(t *testing.T) {
+	root := t.TempDir()
+	repo := filepath.Join(root, "octo", "demo.git")
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main", repo},
+		{"-C", repo, "-c", "user.name=Ada", "-c", "user.email=ada@example.com",
+			"commit", "-q", "--allow-empty", "-m", "Add checkout"},
+	} {
+		if output, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+	}
+	checkClean := useTempDir(t)
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	fake := newFakeBedrock(t,
+		reply("tool_use", toolUse("a", "git_log", `{"limit":5}`)),
+		reply("end_turn", text("The digest.")))
+	agent := Agent{
+		Cloner:       gitrepo.Cloner{BaseURL: "file://" + root},
+		Client:       fake.client,
+		ModelID:      claude,
+		Skill:        "weekly-code-digest",
+		Instructions: "Be brief.",
+	}
+	if err := agent.Run(t.Context(), demoName(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	prompt := fmt.Sprint(fake.requests[0].Messages[0])
+	if !strings.Contains(prompt, "weekly-code-digest") || !strings.Contains(prompt, "octo/demo") {
+		t.Errorf("prompt = %s", prompt)
+	}
+	if result := fmt.Sprint(fake.requests[1].Messages[2]); !strings.Contains(result, "Add checkout") {
+		t.Errorf("the model didn't get the commits: %s", result)
+	}
+	if !strings.Contains(logs.String(), `"report":"The digest."`) {
+		t.Errorf("no report in the logs:\n%s", logs.String())
+	}
+	checkClean()
+}
+
+func TestAgentCleansUpAfterAFailure(t *testing.T) {
+	checkClean := useTempDir(t)
 	// The clone fails, which is when cleanup is easiest to forget.
-	if err := (Agent{gitrepo.Cloner{BaseURL: "file:///nowhere"}}).Run(t.Context(), repo); err == nil {
+	agent := Agent{Cloner: gitrepo.Cloner{BaseURL: "file:///nowhere"}}
+	if err := agent.Run(t.Context(), demoName(t)); err == nil {
 		t.Error("want an error")
 	}
-	if left, _ := os.ReadDir(temp); len(left) != 0 {
-		t.Errorf("left behind: %v", left)
-	}
+	checkClean()
 }
