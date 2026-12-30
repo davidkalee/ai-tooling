@@ -26,7 +26,8 @@ make reasonable choices and state them in the report.
 - CLAUDE.md, the context files, and the skill are included below. You don't
   need to open them.
 - Your last message is delivered as the report, exactly as written. Put the
-  whole report in it and nothing else.`
+  whole report in it and nothing else, as Markdown that isn't wrapped in a code
+  block.`
 
 var skillPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 

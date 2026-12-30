@@ -100,8 +100,9 @@ prompt:
 `runner/` is a hosted version: a container for Amazon Bedrock AgentCore
 Runtime. It's written in Go, in `runner/go/`. `POST /invocations` clones a
 GitHub repo into temporary storage and runs one skill on it, using a model on
-Bedrock and read-only git tools. For now the report goes to the logs, so
-anyone who can read the logs can read it.
+Bedrock and read-only git tools. It then emails the report through Amazon SES.
+Without the email settings, or if sending fails, the report goes to the logs
+instead, where anyone who can read the logs can read it.
 
 Its only tools are for git, so `weekly-code-digest` is the one skill it can
 run properly today.
@@ -110,11 +111,14 @@ run properly today.
 |---------|------------|
 | `SKILL` | Skill to run, e.g. `weekly-code-digest`. Required. |
 | `MODEL_ID` | Bedrock model or inference profile ID, e.g. `us.anthropic.claude-sonnet-5-5`. It must support tools in the Converse API. Required. |
-| `AWS_REGION` | Region to call Bedrock in. Required, unless your AWS profile sets one. |
+| `AWS_REGION` | Region for Bedrock and SES. Required, unless your AWS profile sets one. |
+| `EMAIL_FROM` | Sender, e.g. `Code digest <digest@example.com>`. Must be verified in SES in that region. |
+| `EMAIL_TO` | Who gets the report, separated by commas. Set both email settings or neither. |
 | `GITHUB_TOKEN` | Only for private repos. |
 
-It also needs AWS credentials that allow `bedrock:InvokeModel` for the model.
-Each run costs money.
+It also needs AWS credentials that allow `bedrock:InvokeModel` for the model
+and, for email, `ses:SendEmail` for the sender. Each run costs money. If SES is
+still in its sandbox, the recipients must be verified too.
 
 In a WSL terminal, from the repo root, with an AWS profile set up in WSL:
 
@@ -128,6 +132,9 @@ docker run --rm -p 8080:8080 \
   -v ~/.aws:/home/runner/.aws:ro \
   ai-tooling-runner-go
 ```
+
+To send the report by email, also pass `-e EMAIL_FROM=...` and
+`-e EMAIL_TO=...`.
 
 In another terminal:
 

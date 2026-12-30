@@ -13,10 +13,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 
 	"github.com/davidkalee/ai-tooling/runner/go/internal/agent"
+	"github.com/davidkalee/ai-tooling/runner/go/internal/email"
 	"github.com/davidkalee/ai-tooling/runner/go/internal/gitrepo"
 	"github.com/davidkalee/ai-tooling/runner/go/internal/server"
 )
@@ -48,7 +51,7 @@ func run() error {
 
 	failed := make(chan error, 1)
 	go func() { failed <- httpServer.ListenAndServe() }()
-	slog.Info("starting", "address", address, "skill", runner.Skill, "model", runner.ModelID)
+	slog.Info("starting", "address", address, "skill", runner.Skill, "model", runner.ModelID, "email", runner.Send != nil)
 
 	select {
 	case err := <-failed:
@@ -89,6 +92,11 @@ func newAgent(ctx context.Context) (agent.Agent, error) {
 		return agent.Agent{}, errors.New("AWS_REGION is not set")
 	}
 
+	send, err := newSend(awsConfig)
+	if err != nil {
+		return agent.Agent{}, err
+	}
+
 	return agent.Agent{
 		Cloner: gitrepo.Cloner{
 			BaseURL: "https://github.com",
@@ -98,7 +106,22 @@ func newAgent(ctx context.Context) (agent.Agent, error) {
 		ModelID:      modelID,
 		Skill:        skill,
 		Instructions: instructions,
+		Send:         send,
 	}, nil
+}
+
+// newSend returns nil if no email settings are given, which leaves reports in
+// the logs. Setting only one of the two is a mistake.
+func newSend(awsConfig aws.Config) (func(context.Context, string, string) error, error) {
+	from, to := os.Getenv("EMAIL_FROM"), os.Getenv("EMAIL_TO")
+	if from == "" && to == "" {
+		return nil, nil
+	}
+	sender, err := email.NewSender(sesv2.NewFromConfig(awsConfig), from, to)
+	if err != nil {
+		return nil, fmt.Errorf("EMAIL_FROM and EMAIL_TO: %w", err)
+	}
+	return sender.Send, nil
 }
 
 func requireEnv(name string) (string, error) {

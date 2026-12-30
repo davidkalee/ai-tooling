@@ -6,6 +6,8 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.51.4
 	github.com/aws/aws-sdk-go-v2/config v1.34.5
 	github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.66.5
+	github.com/aws/aws-sdk-go-v2/service/sesv2 v1.83.4
+	github.com/yuin/goldmark v1.8.8
 )
 
 require (

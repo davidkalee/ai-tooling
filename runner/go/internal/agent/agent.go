@@ -24,10 +24,11 @@ type Agent struct {
 	Skill   string
 	// Instructions is the system prompt, from LoadInstructions.
 	Instructions string
+	// Send delivers a Markdown report. Without it, the report goes to the logs.
+	Send func(ctx context.Context, subject, report string) error
 }
 
-// Run clones repo, runs the skill against it, and logs the report. Sending it
-// by email comes next.
+// Run clones repo, runs the skill against it, and delivers the report.
 func (a Agent) Run(ctx context.Context, repo gitrepo.Name) error {
 	ctx, cancel := context.WithTimeout(ctx, jobTimeout)
 	defer cancel()
@@ -55,6 +56,21 @@ func (a Agent) Run(ctx context.Context, repo gitrepo.Name) error {
 	if err != nil {
 		return fmt.Errorf("run %s: %w", a.Skill, err)
 	}
-	slog.Info("report ready", "repo", repo.String(), "skill", a.Skill, "report", report)
+	return a.deliver(ctx, repo, report)
+}
+
+func (a Agent) deliver(ctx context.Context, repo gitrepo.Name, report string) error {
+	log := slog.With("repo", repo.String(), "skill", a.Skill)
+	if a.Send == nil {
+		log.Info("report ready", "report", report)
+		return nil
+	}
+	subject := fmt.Sprintf("%s: %s, %s", a.Skill, repo, time.Now().UTC().Format(time.DateOnly))
+	footer := fmt.Sprintf("\n\n---\n\nWritten by an AI model (`%s`). Check the details before acting on them.\n", a.ModelID)
+	if err := a.Send(ctx, subject, report+footer); err != nil {
+		// The run is already paid for, so don't lose what it produced.
+		log.Warn("report not sent; logging it instead", "report", report)
+		return err
+	}
 	return nil
 }
